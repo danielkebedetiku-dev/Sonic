@@ -27,7 +27,7 @@ jobs:
           chmod +x s3k-tools/build_tools/Linux-x86_64/asl
           chmod +x s3k-tools/build_tools/Linux-x86_64/p2bin
           cd my-sonic
-          ../s3k-tools/build_tools/Linux-x86_64/asl -q -xx -c -A -L main.asm
+          ../s3k-tools/build_tools/Linux-x86_64/asl -cpu 68000 -q -xx -c -A -L main.asm
           ../s3k-tools/build_tools/Linux-x86_64/p2bin main.p sonic_hybrid.bin -r 0x000000-0x3FFFFF
 
       - name: Upload ROM Artifact
