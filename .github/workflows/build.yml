@@ -14,13 +14,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build Macro Assembler AS from source
+      - name: Build Macro Assembler AS
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential wget
-          wget -q http://rwth-aachen.de
-          tar -xzf asl-current.tar.gz
-          cd asl-current
+          sudo apt-get install -y build-essential git
+          git clone --depth 1 https://github.com /tmp/asl
+          cd /tmp/asl
           cp Makefile.def-samples/Makefile.def-x86_64-unknown-linux Makefile.def
           make
           sudo make install
