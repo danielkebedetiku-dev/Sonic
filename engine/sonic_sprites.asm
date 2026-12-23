@@ -1,3 +1,5 @@
+	cpu 68000
+
 ; ===========================================================================
 ; Sonic 2 Palette (from s2.asm - Pal_SonicTails)
 ; ===========================================================================
@@ -9,12 +11,12 @@ Pal_Sonic:
 ; Sonic Sprite Mappings (Sonic 2 Format)
 ; ===========================================================================
 Map_Sonic:
-	dc.w .stand - Map_Sonic		; Frame 0: Standing
-	dc.w .roll - Map_Sonic		; Frame 1: Ball / Jump
-	dc.w .instashield - Map_Sonic	; Frame 2: Insta-Shield flash
+	dc.w Map_Sonic_Stand - Map_Sonic	; Frame 0: Standing
+	dc.w Map_Sonic_Roll - Map_Sonic		; Frame 1: Ball / Jump
+	dc.w Map_Sonic_Insta - Map_Sonic	; Frame 2: Insta-Shield flash
 
 ; Frame 0: Sonic Standing (24x32 pixels = 3x4 tiles, VRAM tile $0001)
-.stand:
+Map_Sonic_Stand:
 	dc.w 1				; 1 hardware sprite piece
 	dc.b $F0			; Y offset (-16)
 	dc.b $0B			; Size: 3x4 tiles (24x32 px)
@@ -22,7 +24,7 @@ Map_Sonic:
 	dc.w $FFF4			; X offset (-12)
 
 ; Frame 1: Sonic Curled / Jumping (24x24 pixels = 3x3 tiles, VRAM tile $000D)
-.roll:
+Map_Sonic_Roll:
 	dc.w 1				; 1 hardware sprite piece
 	dc.b $F4			; Y offset (-12)
 	dc.b $0A			; Size: 3x3 tiles (24x24 px)
@@ -30,7 +32,7 @@ Map_Sonic:
 	dc.w $FFF4			; X offset (-12)
 
 ; Frame 2: Sonic + Insta-Shield Ring (32x32 pixels, VRAM tile $0016)
-.instashield:
+Map_Sonic_Insta:
 	dc.w 2				; 2 hardware sprite pieces
 	; Piece 1: Insta-Shield outer slash (32x32)
 	dc.b $F0, $0F
