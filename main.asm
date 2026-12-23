@@ -53,12 +53,22 @@
 	phase $00FF0000
 RAM_Start:
 VBlank_Flag:	ds.b 1		; Set to 1 when VBlank occurs
-		ds.b 1		; Padding for even alignment
+		ds.b 1		; Padding
 Joypad_Held:	ds.b 1		; Controller 1 held buttons (SACBRLDU)
 Joypad_Press:	ds.b 1		; Controller 1 newly pressed buttons
 Frame_Counter:	ds.l 1		; Global frame counter (60 fps)
 Current_Zone:	ds.b 1		; 0=GHZ, 1=SYZ, 2=CPZ, 3=MGZ, 4=FBZ
 Current_Act:	ds.b 1		; Act 0, 1, or 2
+
+; Sonic Variables
+Sonic_X:	ds.w 1		; X position in pixels
+Sonic_Y:	ds.w 1		; Y position in pixels
+Sonic_XVel:	ds.w 1		; X velocity (8.8 fixed point)
+Sonic_YVel:	ds.w 1		; Y velocity (8.8 fixed point)
+Sonic_Air:	ds.b 1		; 1 = Airborne
+Sonic_Flip:	ds.b 1		; 1 = Facing Left
+Sonic_DoubleJump: ds.b 1	; 1 = Insta-Shield used in this jump
+Insta_Timer:	ds.b 1		; Frames remaining for Insta-Shield
 RAM_End:
 	dephase
 
@@ -68,18 +78,18 @@ RAM_End:
 EntryPoint:
 	move	#$2700,sr		; Disable interrupts during init
 
-	; Handle TMSS (Trademark Security System)
+	; Handle TMSS
 	move.b	($A10001).l,d0
 	andi.b	#$0F,d0
 	beq.s	.skip_tmss
-	move.l	#$53454741,($A14000).l	; Write 'SEGA' to TMSS register
+	move.l	#$53454741,($A14000).l
 .skip_tmss:
 
 	; Initialize Controller Ports
-	move.b	#$40,($A10009).l	; Set Port 1 control direction
-	move.b	#$40,($A1000B).l	; Set Port 2 control direction
+	move.b	#$40,($A10009).l
+	move.b	#$40,($A1000B).l
 
-	; Clear Work RAM ($FF0000 - $FFFFFF)
+	; Clear Work RAM
 	lea	($FF0000).l,a0
 	move.w	#$3FFF,d0
 	moveq	#0,d1
@@ -87,22 +97,22 @@ EntryPoint:
 	move.l	d1,(a0)+
 	dbf	d0,.clear_ram
 
-	; Setup VDP (Video Display Processor)
-	lea	($C00004).l,a6		; VDP Control Port
-	lea	($C00000).l,a5		; VDP Data Port
+	; Setup VDP
+	lea	($C00004).l,a6
+	lea	($C00000).l,a5
 
-	move.w	#$8004,(a6)		; Reg 0: H-Int off, 9-bit color on
-	move.w	#$8164,(a6)		; Reg 1: Display on, V-Int on, DMA on
-	move.w	#$8230,(a6)		; Reg 2: Plane A nametable = $C000
-	move.w	#$833C,(a6)		; Reg 3: Window nametable = $F000
-	move.w	#$8407,(a6)		; Reg 4: Plane B nametable = $E000
-	move.w	#$856E,(a6)		; Reg 5: Sprite attribute table = $DC00
-	move.w	#$8700,(a6)		; Reg 7: Background color = Palette 0, Color 0
-	move.w	#$8B00,(a6)		; Reg 11: Full screen scroll
-	move.w	#$8C81,(a6)		; Reg 12: 40-cell width (320px)
-	move.w	#$8D37,(a6)		; Reg 13: H-Scroll table = $DC00
-	move.w	#$8F02,(a6)		; Reg 15: Auto-increment = 2 bytes
-	move.w	#$9001,(a6)		; Reg 16: Scroll size 64x32 tiles
+	move.w	#$8004,(a6)
+	move.w	#$8164,(a6)
+	move.w	#$8230,(a6)
+	move.w	#$833C,(a6)
+	move.w	#$8407,(a6)
+	move.w	#$856E,(a6)		; Sprite table at $DC00
+	move.w	#$8700,(a6)		; Background = Palette 0, Color 0
+	move.w	#$8B00,(a6)
+	move.w	#$8C81,(a6)
+	move.w	#$8D37,(a6)
+	move.w	#$8F02,(a6)
+	move.w	#$9001,(a6)
 
 	; Clear VRAM
 	move.l	#$40000000,(a6)
@@ -111,29 +121,40 @@ EntryPoint:
 	move.l	d1,(a5)
 	dbf	d0,.clear_vram
 
-	; Load Sonic Blue background color into CRAM (Color 0)
-	move.l	#$C0000000,(a6)		; Write to CRAM address 0
-	move.w	#$0E40,(a5)		; Mega Drive BGR color: Sonic Blue
+	; Load Sonic Palette into CRAM Palette 0
+	lea	(Pal_Sonic).l,a0
+	move.l	#$C0000000,(a6)
+	moveq	#15,d0
+.load_pal:
+	move.w	(a0)+,(a5)
+	dbf	d0,.load_pal
 
-	move	#$2300,sr		; Enable interrupts
+	; Load Sonic Tiles into VRAM starting at Tile $0001 ($0020)
+	lea	(Art_Sonic).l,a0
+	move.l	#$40200000,(a6)
+	move.w	#((Art_Sonic_End-Art_Sonic)/4)-1,d0
+.load_art:
+	move.l	(a0)+,(a5)
+	dbf	d0,.load_art
+
+	bsr.w	Init_Sonic
+	move	#$2300,sr
 
 ; ===========================================================================
-; Main Game Loop (Runs 60 times per second)
+; Main Game Loop (60 fps)
 ; ===========================================================================
 MainLoop:
-	bsr.s	Wait_VBlank		; Wait for screen refresh
-	bsr.s	Read_Joypad		; Update controller inputs
-	addq.l	#1,(Frame_Counter).l	; Increment frame timer
+	bsr.s	Wait_VBlank
+	bsr.s	Read_Joypad
+	addq.l	#1,(Frame_Counter).l
 
-	; --- Future Engine Hooks ---
-	; bsr.w	Run_Objects		; Sonic, Insta-Shield, Badniks
-	; bsr.w	Update_Camera		; Scroll level planes
-	; ---------------------------
+	bsr.w	Update_Sonic
+	bsr.w	Draw_Sonic
 
 	bra.s	MainLoop
 
 ; ===========================================================================
-; Wait for Vertical Blank (60Hz Sync)
+; Wait for Vertical Blank
 ; ===========================================================================
 Wait_VBlank:
 	move.b	#1,(VBlank_Flag).l
@@ -143,37 +164,43 @@ Wait_VBlank:
 	rts
 
 ; ===========================================================================
-; Read Controller 1 (Standard 3-Button Format: SACBRLDU)
+; Read Controller 1
 ; ===========================================================================
 Read_Joypad:
-	lea	($A10003).l,a0		; Controller 1 Data Port
-	move.b	#$40,(a0)		; TH = 1
+	lea	($A10003).l,a0
+	move.b	#$40,(a0)
 	nop
 	nop
-	move.b	(a0),d0			; Read CBRLDU
+	move.b	(a0),d0
 	andi.b	#$3F,d0
 
-	move.b	#$00,(a0)		; TH = 0
+	move.b	#$00,(a0)
 	nop
 	nop
-	move.b	(a0),d1			; Read SA00DU
+	move.b	(a0),d1
 	andi.b	#$30,d1
-	lsl.b	#2,d1			; Shift SA to bits 7 and 6
-	or.b	d1,d0			; Combine into SACBRLDU
-	not.b	d0			; Invert (1 = pressed)
+	lsl.b	#2,d1
+	or.b	d1,d0
+	not.b	d0
 
 	move.b	(Joypad_Held).l,d1
-	eor.b	d0,d1			; Detect changed buttons
-	move.b	d0,(Joypad_Held).l	; Store held buttons
-	and.b	d0,d1			; Keep only newly pressed buttons
-	move.b	d1,(Joypad_Press).l	; Store pressed buttons
+	eor.b	d0,d1
+	move.b	d0,(Joypad_Held).l
+	and.b	d0,d1
+	move.b	d1,(Joypad_Press).l
 	rts
+
+; ===========================================================================
+; Included Engine Modules
+; ===========================================================================
+	include "engine/sonic.asm"
+	include "engine/sonic_sprites.asm"
 
 ; ===========================================================================
 ; Interrupt Handlers
 ; ===========================================================================
 VBlank:
-	clr.b	(VBlank_Flag).l		; Clear flag so MainLoop continues
+	clr.b	(VBlank_Flag).l
 	rte
 
 HBlank:
@@ -182,8 +209,5 @@ HBlank:
 ErrorTrap:
 	bra.s	ErrorTrap
 
-; ===========================================================================
-; End of ROM Marker
-; ===========================================================================
 EndOfROM:
 	end
