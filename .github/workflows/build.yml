@@ -14,10 +14,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Macro Assembler AS
+      - name: Build Macro Assembler AS from source
         run: |
           sudo apt-get update
-          sudo apt-get install -y asl
+          sudo apt-get install -y build-essential wget
+          wget -q http://rwth-aachen.de
+          tar -xzf asl-current.tar.gz
+          cd asl-current
+          cp Makefile.def-samples/Makefile.def-x86_64-unknown-linux Makefile.def
+          make
+          sudo make install
 
       - name: Assemble ROM
         run: |
