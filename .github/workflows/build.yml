@@ -16,6 +16,12 @@ jobs:
         with:
           path: my-sonic
 
+      - name: Checkout Sonic 2 Disassembly
+        uses: actions/checkout@v4
+        with:
+          repository: sonicretro/s2disasm
+          path: s2-files
+
       - name: Checkout Sonic Retro tools
         uses: actions/checkout@v4
         with:
