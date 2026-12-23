@@ -13,18 +13,25 @@ jobs:
     steps:
       - name: Checkout my repo
         uses: actions/checkout@v4
+        with:
+          path: my-sonic
 
-      - name: Install vasm 68k assembler
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y vasm
+      - name: Checkout Sonic Retro tools
+        uses: actions/checkout@v4
+        with:
+          repository: sonicretro/skdisasm
+          path: s3k-tools
 
       - name: Assemble ROM
         run: |
-          vasmm68k_mot -Fbin -o sonic_hybrid.bin main.asm
+          chmod +x s3k-tools/build_tools/Linux-x86_64/asl
+          chmod +x s3k-tools/build_tools/Linux-x86_64/p2bin
+          cd my-sonic
+          ../s3k-tools/build_tools/Linux-x86_64/asl -q -c -A -L main.asm
+          ../s3k-tools/build_tools/Linux-x86_64/p2bin main.p sonic_hybrid.bin -r 0x000000-0x3FFFFF
 
       - name: Upload ROM Artifact
         uses: actions/upload-artifact@v4
         with:
           name: sonic-hybrid-rom
-          path: sonic_hybrid.bin
+          path: my-sonic/sonic_hybrid.bin
