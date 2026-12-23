@@ -1,4 +1,4 @@
-	cpu 68000
+cpu 68000
 	padding off
 	supmode on
 
