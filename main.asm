@@ -17,12 +17,16 @@
 	dc.l ErrorTrap		; Trace
 	dc.l ErrorTrap		; Line 1010 Emulator
 	dc.l ErrorTrap		; Line 1111 Emulator
-	dcb.l 16, ErrorTrap	; Reserved vectors
+	rept 16
+	dc.l ErrorTrap		; Reserved vectors
+	endm
 	dc.l HBlank		; Horizontal Interrupt (H-Int)
 	dc.l ErrorTrap		; Level 5 Interrupt
 	dc.l VBlank		; Vertical Interrupt (V-Int)
 	dc.l ErrorTrap		; Level 7 Interrupt
-	dcb.l 32, ErrorTrap	; TRAP #0 - #15 & others
+	rept 32
+	dc.l ErrorTrap		; TRAP #0 - #15 & others
+	endm
 
 ; ===========================================================================
 ; Sega Mega Drive ROM Header ($000100 - $0001FF)
@@ -46,7 +50,7 @@
 ; ===========================================================================
 ; Work RAM Definitions ($FF0000 - $FFFFFF)
 ; ===========================================================================
-	phase $FFFF0000
+	phase $00FF0000
 RAM_Start:
 VBlank_Flag:	ds.b 1		; Set to 1 when VBlank occurs
 		ds.b 1		; Padding for even alignment
@@ -119,7 +123,7 @@ EntryPoint:
 MainLoop:
 	bsr.s	Wait_VBlank		; Wait for screen refresh
 	bsr.s	Read_Joypad		; Update controller inputs
-	addq.l	#1,(Frame_Counter).w	; Increment frame timer
+	addq.l	#1,(Frame_Counter).l	; Increment frame timer
 
 	; --- Future Engine Hooks ---
 	; bsr.w	Run_Objects		; Sonic, Insta-Shield, Badniks
@@ -132,9 +136,9 @@ MainLoop:
 ; Wait for Vertical Blank (60Hz Sync)
 ; ===========================================================================
 Wait_VBlank:
-	move.b	#1,(VBlank_Flag).w
+	move.b	#1,(VBlank_Flag).l
 .wait:
-	tst.b	(VBlank_Flag).w
+	tst.b	(VBlank_Flag).l
 	bne.s	.wait
 	rts
 
@@ -158,18 +162,18 @@ Read_Joypad:
 	or.b	d1,d0			; Combine into SACBRLDU
 	not.b	d0			; Invert (1 = pressed)
 
-	move.b	(Joypad_Held).w,d1
+	move.b	(Joypad_Held).l,d1
 	eor.b	d0,d1			; Detect changed buttons
-	move.b	d0,(Joypad_Held).w	; Store held buttons
+	move.b	d0,(Joypad_Held).l	; Store held buttons
 	and.b	d0,d1			; Keep only newly pressed buttons
-	move.b	d1,(Joypad_Press).w	; Store pressed buttons
+	move.b	d1,(Joypad_Press).l	; Store pressed buttons
 	rts
 
 ; ===========================================================================
 ; Interrupt Handlers
 ; ===========================================================================
 VBlank:
-	clr.b	(VBlank_Flag).w		; Clear flag so MainLoop continues
+	clr.b	(VBlank_Flag).l		; Clear flag so MainLoop continues
 	rte
 
 HBlank:
